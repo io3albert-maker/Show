@@ -1,0 +1,51 @@
+name: Build AntiCheatBypass Dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+concurrency:
+  group: build-dylib
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Build arm64 dylib
+        run: |
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -arch arm64 -O2 \
+            -isysroot "$SDK_PATH" \
+            -miphoneos-version-min=13.0 \
+            -dynamiclib \
+            -fobjc-arc \
+            -fvisibility=hidden \
+            -Wno-unused-function \
+            -Wno-deprecated-declarations \
+            -I. \
+            fishhook.c Tweak.mm \
+            -lobjc \
+            -framework Foundation \
+            -framework UIKit \
+            -framework CoreGraphics \
+            -framework CoreFoundation \
+            -framework Security \
+            -o AntiCheatBypass.dylib
+          codesign -s - AntiCheatBypass.dylib || true
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntiCheatBypass-dylib
+          path: AntiCheatBypass.dylib
+          compression-level: 0
+          if-no-files-found: error
